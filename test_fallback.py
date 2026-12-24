@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import youtube_transcript_api as library
 import youtube_transcript_fallback as app
+from requests import RequestException
 
 VIDEO, NONE, BUSY, BAD = "dQw4w9WgXcQ", "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"
 SEGMENTS = [{"start": 1.36, "end": 3.04, "text": "[music]"}, {"start": 18.64, "end": 21.88, "text": "We're no strangers to love"}]
@@ -33,6 +34,8 @@ class Fake(http.server.BaseHTTPRequestHandler):
             return self.answer(402, {"code": "insufficient_balance", "message": "Balance too low", "retry": "no", "charged": False})
         if ask["id"] == NONE or ask["lang"] not in ("en", "de"):
             return self.answer(404, {"code": "not_found", "message": "not found", "retry": "no", "charged": False})
+        if Decimal(self.headers["X-Max-Price"] or 1) < Decimal("0.002"):
+            return self.answer(402, {"code": "max_price_exceeded", "message": "over your cap", "retry": "no", "charged": False})
         Fake.bill += Decimal("0.002")
         self.answer(200, {"data": {"item": {"post_id": ask["id"], "lang": ask["lang"], "segments": SEGMENTS}}, "meta": {"billing": {"amount": "0.002"}}})
 
@@ -131,6 +134,19 @@ class Fallback(unittest.TestCase):
             again.fetch(VIDEO), again.fetch(VIDEO)
             self.assertEqual(len(calls), 3)
 
+    def test_one_dropped_connection_is_not_a_block(self):
+        calls = []
+        with youtube(RequestException("dropped"), calls):
+            api = app.YouTubeTranscriptApi(api_key="k")
+            api.fetch(VIDEO), api.fetch(VIDEO), api.fetch(VIDEO)
+            self.assertEqual(len(calls), 2)
+        calls.clear()
+        api = app.YouTubeTranscriptApi(api_key="k")
+        for outcome in (RequestException("dropped"), None, RequestException("dropped"), None):
+            with youtube(outcome, calls):
+                api.fetch(VIDEO)
+        self.assertEqual((len(calls), api.direct, api.through_api), (4, 2, 2))
+
     def test_languages_in_order_and_none(self):
         api = app.YouTubeTranscriptApi(api_key="k")
         with youtube(library.IpBlocked):
@@ -153,6 +169,11 @@ class Fallback(unittest.TestCase):
             with self.assertRaises(app.FallbackError) as failed:
                 app.YouTubeTranscriptApi(api_key="k").fetch(BAD)
             self.assertEqual(failed.exception.code, "insufficient_balance")
+            with warnings.catch_warnings(record=True) as said, self.assertRaises(library.IpBlocked):
+                warnings.simplefilter("always")
+                app.YouTubeTranscriptApi(api_key="k", max_spend=0.001).fetch(VIDEO)
+            self.assertIn("max_spend of $0.001", str(said[0].message))
+            self.assertEqual(Fake.bill, 0)
             api = app.YouTubeTranscriptApi(api_key="k", max_spend=0.002)
             api.fetch(VIDEO)
             with warnings.catch_warnings(), self.assertRaises(library.IpBlocked):

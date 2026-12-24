@@ -13,6 +13,7 @@ your code stay as they are. Without a key nothing changes: the library's error i
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import re
@@ -45,6 +46,8 @@ BLOCKED = (
     library.RequestBlocked, library.PoTokenRequired, library.YouTubeRequestFailed, library.YouTubeDataUnparsable,
     library.FailedToCreateConsentCookie, RequestException, ParseError,
 )
+# These say so outright. Any other may be a connection that dropped once, so it takes two in a row to count as a block.
+OUTRIGHT = (library.RequestBlocked, library.PoTokenRequired)
 
 
 class FallbackError(Exception):
@@ -103,7 +106,7 @@ class YouTubeTranscriptApi(library.YouTubeTranscriptApi):
         super().__init__(*args, **more)
         self._key = api_key if api_key is not None else os.environ.get("DATAXAPI_API_KEY", "").strip()
         self._max_spend = None if max_spend is None else Decimal(str(max_spend))
-        self._retry_direct, self._blocked, self._blocked_until = retry_direct, None, 0.0
+        self._retry_direct, self._blocked, self._blocked_until, self._stumbled = retry_direct, None, 0.0, False
         self._errors = BLOCKED + ((library.TranscriptsDisabled,) if when_disabled else ())
         self.spent, self.direct, self.through_api = Decimal(0), 0, 0
 
@@ -113,19 +116,27 @@ class YouTubeTranscriptApi(library.YouTubeTranscriptApi):
             try:
                 transcript = super().fetch(video_id, languages=languages, preserve_formatting=preserve_formatting)
                 self.direct += 1
-                self._blocked = None
+                self._stumbled = False
                 return transcript
             except self._errors as raised:
                 error = raised
-                if not isinstance(raised, library.TranscriptsDisabled):
+                if isinstance(raised, OUTRIGHT) or (self._stumbled and not isinstance(raised, library.TranscriptsDisabled)):
                     self._blocked, self._blocked_until = raised, time.monotonic() + self._retry_direct
+                self._stumbled = not isinstance(raised, library.TranscriptsDisabled)
         if not self._key:
             warnings.warn(f"YouTube blocked this address and DATAXAPI_API_KEY is not set, so there is no fallback. A key: {SIGN_UP}", stacklevel=2)
             raise error
-        if self._max_spend is not None and self.spent >= self._max_spend:
-            warnings.warn(f"max_spend of ${self._max_spend} is reached: ${self.spent} spent, no more calls to the API", stacklevel=2)
-            raise error
-        return self._through_api(video_id, languages)
+        try:
+            if self._max_spend is None or self.spent < self._max_spend:
+                return self._through_api(video_id, languages)
+        except FallbackError as failed:
+            if failed.code != "max_price_exceeded":
+                raise
+        warnings.warn(f"max_spend of ${self._max_spend} is reached: ${self.spent} spent, no more calls to the API", stacklevel=2)
+        if error is self._blocked and getattr(error, "video_id", video_id) != video_id:  # met on an earlier video: this one has its own
+            error = copy.copy(error)
+            error.video_id = video_id
+        raise error
 
     def _through_api(self, video_id: str, languages) -> FallbackTranscript:
         before = self.spent
@@ -144,6 +155,7 @@ class YouTubeTranscriptApi(library.YouTubeTranscriptApi):
         """One transcript; None when the video has none in this language. A retry repeats the same request ID, so it is never charged twice."""
         request = Request(f"{ENDPOINT}?{urlencode({'id': video_id, 'lang': language})}", headers={
             "Authorization": f"Bearer {self._key}", "User-Agent": SOURCE, "X-Source": SOURCE, "Idempotency-Key": str(uuid.uuid4()),
+            **({} if self._max_spend is None else {"X-Max-Price": f"{max(self._max_spend - self.spent, Decimal(0)):f}"}),
         })
         for last in (False, True):
             wait = 3

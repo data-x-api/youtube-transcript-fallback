@@ -15,7 +15,7 @@ One line changes:
 
 ```bash
 pip install youtube-transcript-fallback
-export DATAXAPI_API_KEY=dx_...    # free trial of up to 333 calls, no card
+export DATAXAPI_API_KEY=dx_...    # $0.10 of free trial credit, about 50 transcripts, no card
 ```
 
 [Get a key](https://dataxapi.com/signin/?button=gh-youtube-transcript-fallback) · [What the errors mean](#what-each-error-means) · [Other fixes](#other-fixes-free-ones-first) · [Command line](#from-the-command-line) · [Questions](#questions)
@@ -43,11 +43,20 @@ A LangChain, LlamaIndex or RAG script that calls `YouTubeTranscriptApi().fetch(.
 | Argument | Default | What it does |
 |---|---|---|
 | `api_key` | `DATAXAPI_API_KEY` | The key for the API |
-| `max_spend` | none | At this many US dollars, stop using the API and raise YouTube's error again |
-| `retry_direct` | `900` | After a block, how many seconds before YouTube is asked directly again. Asking a blocked address for every video only makes each one slower |
+| `max_spend` | none | Never spend more than this many US dollars through the API; past it, YouTube's own error is raised again |
+| `retry_direct` | `900` | After a block, how many seconds before YouTube is asked directly again. Asking a blocked address for every video only makes each one slower. One dropped connection does not count as a block; two in a row do |
 | `when_disabled` | `False` | Also ask the API when the library says `TranscriptsDisabled`, which some blocked servers get for videos that do have captions |
 
 Everything else, `proxy_config` included, goes to the library. `list()` and translations stay the library's own and have no fallback.
+
+## The same ten videos, both ways
+
+On 2026-12-25 we asked for the captions of ten well-known videos from a machine GitHub rents out, with youtube-transcript-api alone. The first one came back; the other nine raised `RequestBlocked`. The [run and its log are public](https://github.com/data-x-api/youtube-transcript-fallback/actions/workflows/blocked.yml), and you can start the same check in a fork.
+
+| Ten videos | Transcripts | Blocked | No captions in the languages asked for | Cost |
+|---|---:|---:|---:|---:|
+| youtube-transcript-api on a GitHub machine | 1 | 9 | 0 | free |
+| The same ten through the API | 9 | 0 | 1 | $0.018 |
 
 ## What each error means
 
@@ -55,7 +64,7 @@ Everything else, `proxy_config` included, goes to the library. `list()` and tran
 |---|---|---|
 | `RequestBlocked`, `IpBlocked` | YouTube refuses this address: a cloud provider's, or one that asked too much | Yes |
 | `PoTokenRequired` | YouTube wants a proof-of-origin token for this request | Yes |
-| `YouTubeRequestFailed` with 429 or 403 | Too many requests, or refused | Yes |
+| `YouTubeRequestFailed`, mostly 429 or 403 | Too many requests, or refused | Yes |
 | `YouTubeDataUnparsable`, `ParseError: no element found` | YouTube sent an empty or different page, mostly to blocked addresses | Yes |
 | `TranscriptsDisabled` | The video has no captions. On a blocked server it can be wrong | With `when_disabled=True` |
 | `NoTranscriptFound` | There are captions, in other languages than you asked for | No, and it costs nothing |
