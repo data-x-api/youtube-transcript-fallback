@@ -1,0 +1,65 @@
+# The PyPI package: the same file as in this folder, with a command of its own.
+[build-system]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=24.1"]
+build-backend = "hatchling.build"
+
+[project]
+name = "youtube-transcript-fallback"
+version = "0.1.0"
+description = "Fixes youtube-transcript-api RequestBlocked / IpBlocked on cloud servers: YouTube transcripts free from YouTube first, through an API at $0.002 only when YouTube blocks you. Same FetchedTranscript, no proxies, no cookies."
+dynamic = ["readme"]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "DataXAPI (Aurevant LLC)", email = "support@dataxapi.com" }]
+keywords = ["youtube-transcript-api", "RequestBlocked", "IpBlocked", "PoTokenRequired", "youtube transcript", "youtube captions", "youtube subtitles", "transcript", "subtitles", "srt", "proxy", "aws", "github actions", "rag", "langchain", "dataxapi"]
+requires-python = ">=3.9"
+dependencies = ["youtube-transcript-api>=1.2,<2", "requests"]
+classifiers = [
+  "Environment :: Console",
+  "Natural Language :: English",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+[project.scripts]
+youtube-transcript-fallback = "youtube_transcript_fallback:main"
+
+[project.urls]
+Homepage = "https://dataxapi.com/?ref=pypi-youtube-transcript-fallback"
+Documentation = "https://dataxapi.com/apis/youtube/videos/transcript/get/?ref=pypi-youtube-transcript-fallback"
+Source = "https://github.com/data-x-api/youtube-transcript-fallback"
+Issues = "https://github.com/data-x-api/youtube-transcript-fallback/issues"
+Pricing = "https://dataxapi.com/pricing/?ref=pypi-youtube-transcript-fallback"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["LICENSE", "README.md", "youtube_transcript_fallback.py"]
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"youtube_transcript_fallback.py" = "youtube_transcript_fallback.py"
+
+# The page on PyPI is the README, with links that work from there. Prices outside code go into code: PyPI sets what
+# stands between two dollar signs as a formula.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\(#([^)\s]+)\)'
+replacement = '](https://github.com/data-x-api/youtube-transcript-fallback#\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|mailto:)([^)\s]+)\)'
+replacement = '](https://github.com/data-x-api/youtube-transcript-fallback/blob/main/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\b(ref|button)=gh-youtube-transcript-fallback'
+replacement = '\1=pypi-youtube-transcript-fallback'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?ms)(\$\d(?:[\d.,]*\d)?)(?=[^`\n]*(?:`[^`\n]*`[^`\n]*)*$)(?=(?:(?!```).)*(?:```(?:(?!```).)*```(?:(?!```).)*)*\Z)'
+replacement = '`\1`'

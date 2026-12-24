@@ -1,0 +1,32 @@
+# Is a GitHub-hosted machine blocked by YouTube today? Ten well-known videos with youtube-transcript-api alone: no key,
+# no fallback, nothing charged. Started by hand; the result is in the run's summary.
+name: Is this server blocked by YouTube?
+on: workflow_dispatch
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: pip install --quiet youtube-transcript-api
+      - shell: python
+        run: |
+          import collections, os
+          from importlib.metadata import version
+          from youtube_transcript_api import YouTubeTranscriptApi
+          videos = "dQw4w9WgXcQ jNQXAC9IVRw 9bZkp7q19f0 aircAruvnKk kJQP7kiw5Fk 8jPQjjsBbIc UF8uR6Z6KLc rfscVS0vtbw arj7oStGLkU Ks-_Mh1QhMc".split()
+          got = collections.Counter()
+          lines = [f"youtube-transcript-api {version('youtube-transcript-api')} on a GitHub-hosted machine", "", "| Video | Result |", "|---|---|"]
+          for video in videos:
+              try:
+                  result = f"{len(YouTubeTranscriptApi().fetch(video, languages=['en', 'es', 'ko']))} lines"
+                  got["transcripts"] += 1
+              except Exception as error:
+                  result = type(error).__name__
+                  got[result] += 1
+              lines.append(f"| {video} | {result} |")
+              print(video, result, flush=True)
+          lines += ["", ", ".join(f"{count} {name}" for name, count in got.items())]
+          print(lines[-1])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
