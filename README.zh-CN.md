@@ -14,7 +14,7 @@
 ```
 
 ```bash
-pip install https://github.com/data-x-api/youtube-transcript-fallback/archive/refs/heads/main.tar.gz
+pip install youtube-transcript-fallback
 export DATAXAPI_API_KEY=dx_...    # 注册送 $0.10 试用，约 50 份字幕，不用绑卡
 ```
 
@@ -70,7 +70,7 @@ print(api.direct, "条免费，", api.through_api, "条走接口，花了 $", ap
 ```bash
 youtube-transcript-fallback dQw4w9WgXcQ --languages en                      # 打印文字
 youtube-transcript-fallback videos.txt --format srt --out 字幕               # 一条一个文件，断了再跑接着来
-uvx --from https://github.com/data-x-api/youtube-transcript-fallback/archive/refs/heads/main.tar.gz youtube-transcript-fallback "https://youtu.be/aircAruvnKk" --languages zh-Hans,en --max-spend 0.5
+uvx youtube-transcript-fallback "https://youtu.be/aircAruvnKk" --languages zh-Hans,en --max-spend 0.5
 ```
 
 格式有 `txt`、`srt`、`vtt`、`json`。视频编号、`watch`、`shorts`、`live`、`youtu.be` 的链接都认。

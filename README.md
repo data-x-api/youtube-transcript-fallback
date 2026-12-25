@@ -14,7 +14,7 @@ One line changes:
 ```
 
 ```bash
-pip install https://github.com/data-x-api/youtube-transcript-fallback/archive/refs/heads/main.tar.gz
+pip install youtube-transcript-fallback
 export DATAXAPI_API_KEY=dx_...    # $0.10 of free trial credit, about 50 transcripts, no card
 ```
 
@@ -97,7 +97,7 @@ youtube-transcript-fallback videos.txt --format srt --out transcripts       # on
 youtube-transcript-fallback "https://youtu.be/aircAruvnKk" --languages en,es --max-spend 0.5
 ```
 
-Formats: `txt`, `srt`, `vtt`, `json`. IDs, `watch`, `shorts`, `live` and `youtu.be` links all work. `uvx --from https://github.com/data-x-api/youtube-transcript-fallback/archive/refs/heads/main.tar.gz youtube-transcript-fallback …` runs it without installing.
+Formats: `txt`, `srt`, `vtt`, `json`. IDs, `watch`, `shorts`, `live` and `youtu.be` links all work. `uvx youtube-transcript-fallback …` runs it without installing.
 
 ## Questions
 
